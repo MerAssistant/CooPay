@@ -37,7 +37,7 @@ desembolsos:['Desembolsos',()=>'<p>Noviembre de 2026</p>'+filtro(false)+`<div cl
 seguros:['Seguros',()=>vistaSeguros()],
 autorizados:['Autorizados',()=>vistaAut()],
 alertas:['Alertas',d=>filtro()+tabla_(['Cédula','Nombre','Línea','Alerta','Detalle'],d.al.filter(ve).map(a=>[a.cc,a.nom,a.lin,a.tipo,{html:esc(a.det)+(a.op?` <select data-k="${esc(a.key)}"><option value="">Elegir crédito</option>${a.op.map((o,i)=>`<option value="${i}">${esc(o)}</option>`).join('')}</select>`:'')}]))],
-archivos:['Archivos',()=>archivo('fm','Movimiento del mes')+archivo('fs','Saldos por tercero')+archivo('fp','Pagos posteriores')+archivo('gob','Descuentos Gobernación (.xls)')+archivo('fom','Descuentos FOMAG (.pdf)')+`<div class="tools"><label>Número de nota <input id="nt" value="${esc(nota)}"></label><button data-a="gob">Asiento Gobernación</button><button data-a="fom">Asiento FOMAG</button></div><div class="tools"><label>Fecha de corte <input type="date" id="fc" value="${corte}"></label><button id="x">Descargar reporte</button><button id="pub">Descargar actualización</button></div><p>El reporte actualiza las hojas de cartera. RESUMEN queda con los datos de noviembre. Los archivos cargados se pierden al cerrar: usa Descargar actualización para publicarlos.</p>`]};
+archivos:['Archivos',()=>archivo('fm','Movimiento del mes')+archivo('fs','Saldos por tercero')+archivo('fp','Pagos posteriores')+archivo('gob','Descuentos Gobernación (.xls)')+archivo('fom','Descuentos FOMAG (.pdf)')+`<div class="tools"><label>Número de nota <input id="nt" value="${esc(nota)}"></label><button data-a="gob">Asiento Gobernación</button><button data-a="fom">Asiento FOMAG</button></div><div class="tools"><label>Fecha de corte <input type="date" id="fc" value="${corte}"></label><button id="x">Descargar reporte</button><button id="pub">Descargar actualización</button><button id="enl">Copiar enlace de asociados</button></div><p>El reporte actualiza las hojas de cartera. RESUMEN queda con los datos de noviembre. Los archivos cargados se pierden al cerrar: usa Descargar actualización para publicarlos.</p>`]};
 function pintar(){let k=VISTAS[location.hash.slice(1)]?location.hash.slice(1):'inicio';if(basico()&&OCULTAS.includes(k))k='inicio';const d=datos();
 $('nav').innerHTML=Object.entries(VISTAS).filter(([i])=>!basico()||!OCULTAS.includes(i)).map(([i,v])=>`<a href="#${i}" class="${i===k?'on':''}">${v[0]}</a>`).join('');$('tit').textContent=VISTAS[k][0];document.body.className=(basico()?'basico ':'')+'v-'+k;$('corte').textContent='Corte '+corte;$('vista').innerHTML=VISTAS[k][1](d);
 if($('lin'))$('lin').onchange=e=>{linea=e.target.value;pintar()};
@@ -46,10 +46,11 @@ document.querySelectorAll('select[data-k]').forEach(s=>s.onchange=()=>{asig[s.da
 document.querySelectorAll('[data-m]').forEach(c=>c.onchange=()=>{marcas[c.dataset.m]=c.checked;pintar()});
 enlazar();
 const on=document.querySelector('#nav a.on');if(on&&on.parentNode.scrollTo)on.parentNode.scrollTo({left:on.offsetLeft-on.parentNode.offsetWidth/2+on.offsetWidth/2});
-$('cambiar').textContent=`${basico()?'Usuario':'Contador'} · Cambiar`;$('cambiar').onclick=()=>entrar(true);
+$('cambiar').textContent=`${basico()?'Asociado':'Contador'} · Cambiar`;$('cambiar').onclick=()=>entrar(true);
 document.querySelectorAll('[data-informe]').forEach(b=>b.onclick=descargar);
 if($('tdes'))$('tdes').onchange=e=>{tipoDes=e.target.value;pintar()};
 if($('pub'))$('pub').onclick=publicar;
+if($('enl'))$('enl').onclick=copiarEnlace;
 if($('xs'))$('xs').onclick=descargarSeguros;
 if($('nt'))$('nt').oninput=e=>{nota=e.target.value};
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const k=b.dataset.a;datos();if(!D[k])return $('msg').textContent='Primero carga ese archivo de descuentos.';const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(asiento(LIB,k,corte,nota)),'ASIENTO');XLSX.writeFile(wb,`ASIENTO_${k==='gob'?'GOBERNACION':'FOMAG'}_${corte}.xlsx`)});

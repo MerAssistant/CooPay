@@ -1,4 +1,5 @@
-// Carga la app. Si los datos están cifrados (versión publicada), primero pide la contraseña de asociado.
+// Carga la app. Asociados: entran con el enlace privado (?k=código). Contador: con contraseña.
+const codigoEnlace=()=>{const u=new URLSearchParams(location.search).get('k');if(u)return u;try{return localStorage.getItem('enlace')}catch(e){return null}};
 const PARTES=['logica','libranza','seguros','vistas','editar','reporte','modos','entrada','cuotas','publicar','app'];
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
 const deB64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
@@ -13,7 +14,7 @@ const script=src=>new Promise((ok,mal)=>{const s=document.createElement('script'
 async function arrancar(){for(const p of PARTES)await script(p+'.js')}
 // Lo publicado reemplaza lo guardado en el navegador solo cuando es una actualización distinta
 function aplicarPublicado(e){try{if(!e||localStorage.getItem('version')===e.version)return;for(const k of['creditos','autorizados','nlibranza'])e.local[k]===null?localStorage.removeItem(k):localStorage.setItem(k,e.local[k]);localStorage.setItem('version',e.version)}catch(x){}}
-// Pantalla única de ingreso: asociado en grande y contador en pequeño. Cada rol usa solo su contraseña.
+// Pantalla única de ingreso: asociado en grande, sin contraseña, y contador en pequeño.
 function pantalla({publicada,volver,alEntrar}){
  if(document.getElementById('entrada'))return;
  const d=document.createElement('div'),fondo=[...document.querySelectorAll('aside,main')];d.id='entrada';
@@ -24,20 +25,23 @@ function pantalla({publicada,volver,alEntrar}){
  document.body.append(d);fondo.forEach(e=>e.inert=true);
  const q=s=>d.querySelector(s),al=q('[role=alert]'),boton=q('.grande'),cambio=q('[data-cambio]'),campo=q('[data-l]'),texto=q('[data-l] span'),i=q('input');let contador=false;
  const cerrar=()=>{d.remove();fondo.forEach(e=>e.inert=false)};
- const pintarRol=()=>{campo.hidden=!contador&&!publicada;texto.textContent=contador?'Contraseña de contador':'Contraseña de asociado';i.value='';al.textContent='';
-  boton.textContent=contador?'Entrar como contador':publicada?'Entrar':'Entrar como usuario';cambio.textContent=contador?'Entrar como asociado':'Entrar como contador';(campo.hidden?boton:i).focus()};
+ const sinEnlace=publicada&&!codigoEnlace();
+ const pintarRol=()=>{campo.hidden=!contador;texto.textContent='Contraseña de contador';i.value='';al.textContent=!contador&&sinEnlace?'Para entrar como asociado abre el enlace que te envió la cooperativa.':'';
+  boton.hidden=!contador&&sinEnlace;boton.textContent=contador?'Entrar como contador':'Entrar como asociado';cambio.textContent=contador?'Volver a asociado':'Entrar como contador';(contador?i:boton).focus()};
  pintarRol();cambio.onclick=()=>{contador=!contador;pintarRol()};
  if(volver)q('[data-v]').onclick=cerrar;
  q('form').onsubmit=async ev=>{ev.preventDefault();
+  if(boton.hidden)return;
   if(!campo.hidden&&!i.value){al.textContent='Escribe la contraseña.';return i.focus()}
   boton.disabled=true;al.textContent=campo.hidden?'':'Abriendo…';
   try{await alEntrar(contador?'contador':'usuario',i.value,cerrar)}
-  catch(x){boton.disabled=false;al.textContent=x.name==='OperationError'?'Contraseña incorrecta.':x.message;i.value='';i.focus()}}}
+  catch(x){boton.disabled=false;al.textContent=x.name==='OperationError'?(contador?'Contraseña incorrecta.':'El enlace no es válido. Pide uno nuevo a la cooperativa.'):x.message;i.value='';i.focus()}}}
 const publicada=()=>!!(window.CIFRADO&&window.CIFRADO.cajas);
 async function abrir(m,clave,cerrar){
- if(publicada()){const maestra=await abrirCaja(window.CIFRADO.cajas[m==='contador'?'contador':'asociado'],clave),p=await descifrar(window.CIFRADO,maestra);
+ if(publicada()){const maestra=m==='contador'?await abrirCaja(window.CIFRADO.cajas.contador,clave):await abrirCaja(window.ACCESO,codigoEnlace()),p=await descifrar(window.CIFRADO,maestra);
+  if(m!=='contador')try{localStorage.setItem('enlace',codigoEnlace())}catch(e){}
   window.TPL=p.tpl;window.ALTCC=p.altcc;window.ESTADO=p.estado;window.LLAVES={maestra:b64(maestra),cajas:window.CIFRADO.cajas};aplicarPublicado(p.estado)}
  else{if(!window.LLAVES)await script('datos.js');if(m==='contador')await abrirCaja(window.LLAVES.cajas.contador,clave)}
  window.MODO_INICIAL=m;cerrar();try{await arrancar()}catch(x){document.getElementById('msg').textContent=x.message}}
-(async()=>{try{await script('datos.cifrado.js?v='+Date.now())}catch(e){}
+(async()=>{try{await script('datos.cifrado.js?v='+Date.now());await script('acceso.js')}catch(e){}
  pantalla({publicada:publicada(),alEntrar:abrir})})();
